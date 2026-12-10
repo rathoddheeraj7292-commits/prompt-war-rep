@@ -17,6 +17,7 @@ from backend.database import (
     get_cached_rewards_catalog,
     get_cached_zones,
     get_connection,
+    get_db_path,
 )
 from backend.security import (
     SlidingWindowRateLimiter,
@@ -89,6 +90,17 @@ def test_foreign_key_enforcement(temp_db: str) -> None:
             )
     finally:
         conn.close()
+
+
+def test_vercel_readonly_db_path_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DB_PATH", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    resolved = get_db_path()
+    assert resolved.endswith("lost_and_found.db")
+    assert resolved != "lost_and_found.db"
+
+    monkeypatch.setenv("DB_PATH", "/custom/override.db")
+    assert get_db_path() == "/custom/override.db"
 
 
 def test_gamification_rank_and_streak_math() -> None:

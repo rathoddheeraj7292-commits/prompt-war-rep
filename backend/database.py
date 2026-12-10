@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import tempfile
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterator
 
 DEFAULT_DB_PATH = "lost_and_found.db"
@@ -337,12 +339,26 @@ def utc_now_iso() -> str:
 
 
 def get_db_path() -> str:
-    """Resolve the active SQLite database path from ``DB_PATH`` or default.
+    """Resolve the active SQLite database path, using temp storage on read-only serverless hosts.
+
+    Uses ``DB_PATH`` if explicitly configured. Otherwise routes to the OS temp directory
+    (e.g., ``/tmp/lost_and_found.db``) when running on Vercel/Lambda or when the working
+    directory is read-only.
 
     Returns:
         Filesystem path to the SQLite database file.
     """
-    return os.getenv("DB_PATH", DEFAULT_DB_PATH)
+    configured = os.getenv("DB_PATH", "").strip()
+    if configured:
+        return configured
+    is_serverless = bool(
+        os.getenv("VERCEL")
+        or os.getenv("VERCEL_ENV")
+        or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+    )
+    if is_serverless or not os.access(".", os.W_OK):
+        return str(Path(tempfile.gettempdir()) / DEFAULT_DB_PATH)
+    return DEFAULT_DB_PATH
 
 
 def compute_rank_title(coins: int) -> str:
@@ -386,6 +402,8 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
         Configured ``sqlite3.Connection`` instance.
     """
     target_path = db_path or get_db_path()
+    if target_path != ":memory:":
+        Path(target_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(target_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")

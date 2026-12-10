@@ -75,14 +75,26 @@ RATE_LIMIT_CHECKIN = (5, 60)
 RATE_LIMIT_REDEEM = (10, 60)
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize SQLite schema, seed reference data, and auto-seed sample items if empty."""
-    init_db()
-    with db_session() as conn:
+_ready_db_paths: set[str] = set()
+
+
+def _ensure_db_ready() -> None:
+    """Ensure SQLite schema and auto-seeded demo items exist even if ASGI lifespan is skipped."""
+    db_path = get_db_path()
+    if db_path in _ready_db_paths and Path(db_path).exists():
+        return
+    init_db(db_path)
+    with db_session(db_path) as conn:
         item_count = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
     if item_count == 0:
         seed_realistic_scenarios()
+    _ready_db_paths.add(db_path)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Initialize SQLite schema, seed reference data, and auto-seed sample items if empty."""
+    _ensure_db_ready()
     yield
 
 
@@ -171,6 +183,7 @@ def bootstrap_state(
         Complete sanitized workspace payload for the active user.
     """
     effective_user_id = x_user_id or user_id or DEFAULT_USER_ID
+    _ensure_db_ready()
     db_path = get_db_path()
     with db_session(db_path) as conn:
         active_user_row = fetch_user_or_401(conn, effective_user_id)
