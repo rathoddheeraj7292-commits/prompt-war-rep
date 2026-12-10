@@ -161,8 +161,23 @@ def test_rbac_and_dto_sanitization(temp_db: str) -> None:
         assert public_view["pii_blurred"] is True
         assert public_view["ocr_text"] == "[REDACTED UNTIL VERIFIED]"
 
-        admin_view = sanitize_item_for_viewer(sample_item, viewer_id="custodian_1", viewer_role="custodian_admin")
+        admin_view = sanitize_item_for_viewer(
+            sample_item,
+            viewer_id="custodian_1",
+            viewer_role="custodian_admin",
+            admin_token_verified=True,
+        )
         assert admin_view["pii_blurred"] is False
         assert admin_view["ocr_text"] == "ID 2026-99182"
+
+        # Admin persona without verified token must NOT bypass PII redaction
+        unverified_admin_view = sanitize_item_for_viewer(
+            sample_item,
+            viewer_id="custodian_1",
+            viewer_role="custodian_admin",
+            admin_token_verified=False,
+        )
+        assert unverified_admin_view["pii_blurred"] is True
+        assert unverified_admin_view["ocr_text"] == "[REDACTED UNTIL VERIFIED]"
     finally:
         conn.close()

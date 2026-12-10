@@ -15,7 +15,7 @@ from collections import deque
 from typing import Any
 
 from fastapi import Header, HTTPException, status
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 ALLOWED_IMAGE_FORMATS: frozenset[str] = frozenset({"JPEG", "PNG", "WEBP"})
 MAX_RAW_UPLOAD_BYTES: int = int(float(os.getenv("MAX_UPLOAD_MB", "2")) * 1024 * 1024)
@@ -250,19 +250,39 @@ def verify_custodian_admin(
     return user
 
 
+def _blur_image_data_uri(image_data_uri: str) -> str:
+    """Apply server-side Gaussian blur to a base64 JPEG data URI for PII protection."""
+    raw = decode_base64_image_data(image_data_uri)
+    with Image.open(io.BytesIO(raw)) as img:
+        blurred = img.convert("RGB").filter(ImageFilter.GaussianBlur(radius=16))
+        buf = io.BytesIO()
+        blurred.save(buf, format="JPEG", quality=60, optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def is_valid_admin_session(user_role: str, x_admin_token: str | None) -> bool:
+    """Return True only if DB role is custodian_admin and X-Admin-Token matches server secret."""
+    if user_role != "custodian_admin" or not x_admin_token:
+        return False
+    return hmac.compare_digest(x_admin_token, get_admin_token())
+
+
 def sanitize_item_for_viewer(
     item: sqlite3.Row | dict[str, Any],
     viewer_id: str | None = None,
     viewer_role: str = "student",
     verified_item_ids: set[str] | None = None,
+    admin_token_verified: bool = False,
 ) -> dict[str, Any]:
-    """Strip sealed traits and embeddings from public DTOs and enforce PII redaction flags.
+    """Strip sealed traits and embeddings from public DTOs and enforce server-side PII redaction.
 
     Args:
         item: Raw item row or mapping.
         viewer_id: Active viewer user ID.
         viewer_role: Active viewer role string.
         verified_item_ids: Item IDs unlocked for this viewer after verification.
+        admin_token_verified: True only when X-Admin-Token was verified server-side.
 
     Returns:
         Sanitized item dictionary safe for API serialization.
@@ -273,7 +293,7 @@ def sanitize_item_for_viewer(
     data.pop("embedding_json", None)
 
     is_owner_or_admin = (
-        viewer_role == "custodian_admin"
+        (viewer_role == "custodian_admin" and admin_token_verified)
         or (viewer_id is not None and data.get("reporter_id") == viewer_id)
         or (verified_item_ids is not None and data.get("id") in verified_item_ids)
     )
@@ -283,6 +303,9 @@ def sanitize_item_for_viewer(
     data["public_traits"] = public_traits
     data["has_sensitive_pii"] = has_pii
     data["pii_blurred"] = pii_blurred
-    if pii_blurred and data.get("ocr_text"):
-        data["ocr_text"] = "[REDACTED UNTIL VERIFIED]"
+    if pii_blurred:
+        if data.get("ocr_text"):
+            data["ocr_text"] = "[REDACTED UNTIL VERIFIED]"
+        if data.get("image_b64"):
+            data["image_b64"] = _blur_image_data_uri(data["image_b64"])
     return data

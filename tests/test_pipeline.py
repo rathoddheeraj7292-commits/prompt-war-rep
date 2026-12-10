@@ -247,3 +247,16 @@ def test_mystery_perk_reveal_and_duplicate_pin_verification(client: TestClient) 
         json={"recovery_id": rec_id, "pin": pin},
     )
     assert dup_pin.status_code == 409
+
+    # Security check: Finder (student_maya) and unauthenticated admin (without X-Admin-Token)
+    # must NOT see handover_pin or mystery_perk_code in bootstrap
+    finder_boot = client.get("/api/bootstrap", headers={"X-User-Id": "student_maya"}).json()
+    finder_key_match = next(m for m in finder_boot["matches"] if "Keychain" in m["lost_title"])
+    assert "handover_pin" not in finder_key_match
+    assert "mystery_perk_code" not in finder_key_match
+
+    fake_admin_boot = client.get("/api/bootstrap", headers={"X-User-Id": "custodian_1"}).json()
+    fake_admin_key_match = next(m for m in fake_admin_boot["matches"] if "Keychain" in m["lost_title"])
+    assert "handover_pin" not in fake_admin_key_match
+    id_card_public = next(i for i in fake_admin_boot["items"] if i["id"] == "demo_found_idcard")
+    assert id_card_public["pii_blurred"] is True

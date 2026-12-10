@@ -53,6 +53,7 @@ from backend.schemas import (
 from backend.security import (
     decode_base64_image_data,
     fetch_user_or_401,
+    is_valid_admin_session,
     rate_limiter,
     sanitize_item_for_viewer,
     validate_and_compress_image,
@@ -157,12 +158,14 @@ def health_check() -> dict[str, str]:
 def bootstrap_state(
     user_id: str | None = Query(default=None),
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
 ) -> dict[str, Any]:
     """Hydrate dashboard state with sanitized items, matches, logs, perks, and leaderboards.
 
     Args:
         user_id: Optional query override for user persona.
         x_user_id: Optional header user identifier.
+        x_admin_token: Optional Custodian Admin token for privileged views.
 
     Returns:
         Complete sanitized workspace payload for the active user.
@@ -173,10 +176,11 @@ def bootstrap_state(
         active_user_row = fetch_user_or_401(conn, effective_user_id)
         active_user = dict(active_user_row)
         active_user["streak_multiplier"] = compute_streak_multiplier(active_user["streak_days"])
+        admin_verified = is_valid_admin_session(active_user["role"], x_admin_token)
 
         verified_rows = conn.execute(
             """
-            SELECT m.lost_item_id, m.found_item_id
+            SELECT m.id AS match_id, m.lost_item_id, m.found_item_id
             FROM match_candidates m
             LEFT JOIN interrogation_sessions s ON s.match_id = m.id
             WHERE m.status IN ('APPROVED', 'COMPLETED')
@@ -187,7 +191,9 @@ def bootstrap_state(
             (effective_user_id, effective_user_id),
         ).fetchall()
         verified_item_ids: set[str] = set()
+        verified_match_ids: set[str] = set()
         for row in verified_rows:
+            verified_match_ids.add(row["match_id"])
             verified_item_ids.add(row["lost_item_id"])
             verified_item_ids.add(row["found_item_id"])
 
@@ -225,6 +231,7 @@ def bootstrap_state(
                 viewer_id=effective_user_id,
                 viewer_role=active_user["role"],
                 verified_item_ids=verified_item_ids,
+                admin_token_verified=admin_verified,
             )
             for row in raw_items
         ]
@@ -251,9 +258,10 @@ def bootstrap_state(
         matches: list[dict[str, Any]] = []
         for row in match_rows:
             md = dict(row)
-            can_see_pin = active_user["role"] == "custodian_admin" or effective_user_id in (
-                md["lost_reporter_id"],
-                md["found_reporter_id"],
+            can_see_pin = (
+                admin_verified
+                or effective_user_id == md["lost_reporter_id"]
+                or md["id"] in verified_match_ids
             )
             if not can_see_pin:
                 md.pop("handover_pin", None)
@@ -993,15 +1001,21 @@ def admin_resolve_locked_claim(
 
 
 @app.post("/api/demo/seed")
-def seed_realistic_scenarios(reset: bool = Query(default=False)) -> dict[str, Any]:
+def seed_realistic_scenarios(
+    reset: bool = Query(default=False),
+    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
+) -> dict[str, Any]:
     """Idempotently load realistic campus scenarios and leaderboard activity.
 
     Args:
         reset: When True, clears existing items, matches, logs, and restores demo state.
+        x_user_id: Optional caller identifier for rate limiting.
 
     Returns:
         Seed summary including status, scenario count, and triggered matches.
     """
+    if reset:
+        rate_limiter.enforce(f"demo_reset:{x_user_id or DEFAULT_USER_ID}", 10, 60)
     with db_session() as conn:
         if reset:
             conn.execute("DELETE FROM agent_logs")
