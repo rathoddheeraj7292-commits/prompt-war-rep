@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import sqlite3
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -18,6 +19,7 @@ from backend.database import (
     get_cached_zones,
     get_connection,
     get_db_path,
+    get_upload_dir,
 )
 from backend.security import (
     SlidingWindowRateLimiter,
@@ -97,7 +99,9 @@ def test_vercel_readonly_db_path_resolution(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("VERCEL", "1")
     resolved = get_db_path()
     assert resolved.endswith("lost_and_found.db")
-    assert resolved != "lost_and_found.db"
+    assert Path(resolved).parent.exists()
+    upload_dir = get_upload_dir()
+    assert upload_dir.name == "uploads" and upload_dir.exists()
 
     monkeypatch.setenv("DB_PATH", "/custom/override.db")
     assert get_db_path() == "/custom/override.db"

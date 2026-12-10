@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = "lost_and_found.db"
 RANK_SHERLOCK_COINS = 1000
 RANK_LEAD_COINS = 550
@@ -342,8 +343,8 @@ def get_db_path() -> str:
     """Resolve the active SQLite database path, using temp storage on read-only serverless hosts.
 
     Uses ``DB_PATH`` if explicitly configured. Otherwise routes to the OS temp directory
-    (e.g., ``/tmp/lost_and_found.db``) when running on Vercel/Lambda or when the working
-    directory is read-only.
+    (e.g., ``/tmp/lost_and_found.db``) when running on Vercel/Lambda or when ``BASE_DIR``
+    is read-only.
 
     Returns:
         Filesystem path to the SQLite database file.
@@ -352,13 +353,33 @@ def get_db_path() -> str:
     if configured:
         return configured
     is_serverless = bool(
-        os.getenv("VERCEL")
-        or os.getenv("VERCEL_ENV")
-        or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+        os.environ.get("VERCEL")
+        or os.environ.get("VERCEL_ENV")
+        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
     )
-    if is_serverless or not os.access(".", os.W_OK):
+    if is_serverless or not os.access(BASE_DIR, os.W_OK):
         return str(Path(tempfile.gettempdir()) / DEFAULT_DB_PATH)
-    return DEFAULT_DB_PATH
+    return str(BASE_DIR / DEFAULT_DB_PATH)
+
+
+def get_upload_dir() -> Path:
+    """Return a guaranteed writable directory for temporary image uploads.
+
+    Returns:
+        Path to ``/tmp/uploads`` (on serverless/read-only hosts) or ``BASE_DIR / 'uploads'``.
+    """
+    is_serverless = bool(
+        os.environ.get("VERCEL")
+        or os.environ.get("VERCEL_ENV")
+        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    )
+    target = (
+        Path(tempfile.gettempdir()) / "uploads"
+        if (is_serverless or not os.access(BASE_DIR, os.W_OK))
+        else BASE_DIR / "uploads"
+    )
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def compute_rank_title(coins: int) -> str:
@@ -393,7 +414,7 @@ def compute_streak_multiplier(streak_days: int) -> float:
 
 
 def get_connection(db_path: str | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection configured with WAL mode and foreign keys.
+    """Open a SQLite connection configured with foreign keys and WAL (with DELETE fallback).
 
     Args:
         db_path: Optional override path for the SQLite database.
@@ -407,7 +428,10 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(target_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA journal_mode = WAL;")
+    try:
+        conn.execute("PRAGMA journal_mode = WAL;")
+    except sqlite3.OperationalError:
+        conn.execute("PRAGMA journal_mode = DELETE;")
     return conn
 
 

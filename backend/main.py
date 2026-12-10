@@ -6,6 +6,7 @@ import io
 import json
 import os
 import secrets
+import threading
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -76,19 +77,23 @@ RATE_LIMIT_REDEEM = (10, 60)
 
 
 _ready_db_paths: set[str] = set()
+_db_init_lock = threading.Lock()
 
 
 def _ensure_db_ready() -> None:
-    """Ensure SQLite schema and auto-seeded demo items exist even if ASGI lifespan is skipped."""
+    """Ensure SQLite schema and auto-seeded demo items exist on serverless cold starts."""
     db_path = get_db_path()
-    if db_path in _ready_db_paths and Path(db_path).exists():
+    if db_path in _ready_db_paths and (db_path == ":memory:" or Path(db_path).exists()):
         return
-    init_db(db_path)
-    with db_session(db_path) as conn:
-        item_count = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
-    if item_count == 0:
-        seed_realistic_scenarios()
-    _ready_db_paths.add(db_path)
+    with _db_init_lock:
+        if db_path in _ready_db_paths and (db_path == ":memory:" or Path(db_path).exists()):
+            return
+        init_db(db_path)
+        with db_session(db_path) as conn:
+            item_count = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+        if item_count == 0:
+            seed_realistic_scenarios()
+        _ready_db_paths.add(db_path)
 
 
 @asynccontextmanager
@@ -115,7 +120,9 @@ app.add_middleware(
 
 @app.middleware("http")
 async def add_security_and_cache_headers(request: Request, call_next) -> Response:
-    """Attach HTTP security headers and appropriate Cache-Control directives."""
+    """Attach HTTP security headers, Cache-Control directives, and cold-start DB guard."""
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        _ensure_db_ready()
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
