@@ -684,12 +684,14 @@ def submit_interrogation_answer(
 def reveal_mystery_perk(
     recovery_id: str,
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
 ) -> dict[str, Any]:
     """Unlock the partner reward code associated with a verified recovery.
 
     Args:
         recovery_id: Recovery record identifier.
         x_user_id: Authenticated owner, finder, or custodian user ID.
+        x_admin_token: Optional Custodian Admin security token.
 
     Returns:
         Revealed partner reward code and title.
@@ -710,7 +712,8 @@ def reveal_mystery_perk(
         ).fetchone()
         if rec is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recovery record not found.")
-        if user["role"] != "custodian_admin" and effective_user_id not in (rec["lost_owner_id"], rec["finder_id"]):
+        admin_ok = is_valid_admin_session(user["role"], x_admin_token)
+        if not admin_ok and effective_user_id not in (rec["lost_owner_id"], rec["finder_id"]):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to reveal this perk.")
 
         conn.execute("UPDATE recoveries SET mystery_revealed = 1 WHERE id = ?", (recovery_id,))

@@ -260,3 +260,10 @@ def test_mystery_perk_reveal_and_duplicate_pin_verification(client: TestClient) 
     assert "handover_pin" not in fake_admin_key_match
     id_card_public = next(i for i in fake_admin_boot["items"] if i["id"] == "demo_found_idcard")
     assert id_card_public["pii_blurred"] is True
+    assert "2026CS104" not in id_card_public["description"]
+
+    # Unauthenticated admin persona without token cannot reveal another user's mystery perk
+    assert (
+        client.post(f"/api/recoveries/{rec_id}/reveal", headers={"X-User-Id": "custodian_1"}).status_code
+        == 403
+    )

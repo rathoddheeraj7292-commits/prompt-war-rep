@@ -8,6 +8,7 @@ import hmac
 import io
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -306,6 +307,13 @@ def sanitize_item_for_viewer(
     if pii_blurred:
         if data.get("ocr_text"):
             data["ocr_text"] = "[REDACTED UNTIL VERIFIED]"
+        if data.get("description"):
+            data["description"] = re.sub(
+                r"\b(?=[A-Z0-9-]*\d)[A-Z0-9-]{4,12}\b",
+                "[REDACTED]",
+                str(data["description"]),
+                flags=re.IGNORECASE,
+            )
         if data.get("image_b64"):
             data["image_b64"] = _blur_image_data_uri(data["image_b64"])
     return data
