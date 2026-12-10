@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="corporate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Lost &amp; Found — University Recovery Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 btn btn-sm btn-primary">
+    Skip to main content
+  </a>
+
+  <!-- Live Toast Notification Stack -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"
+       class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div class="drawer lg:drawer-open min-h-screen">
+    <input id="sidebar-drawer" type="checkbox" class="drawer-toggle" />
+
+    <!-- Main Content Column -->
+    <div class="drawer-content flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <div class="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+            <label for="sidebar-drawer" aria-label="Open navigation menu" class="btn btn-ghost btn-sm btn-square lg:hidden">
+              <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+            </label>
+            <div class="relative w-full max-w-sm">
+              <label for="global-search" class="sr-only">Search items, campus zones, or categories</label>
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+              <input id="global-search" type="search" placeholder="Search items, zones, or categories..."
+                     class="input input-bordered input-sm w-full pl-9 bg-slate-50 text-slate-900 border-slate-300" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- User Rank / Coin Pill -->
+            <div id="hud-pill" class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="award" class="w-3.5 h-3.5 text-amber-600" aria-hidden="true"></i>
+              <span id="hud-summary">0 Coins &middot; Rookie Scout &middot; 1-Day Streak</span>
+            </div>
+
+            <button id="btn-checkin" type="button" aria-label="Claim daily check-in coins"
+                    class="btn btn-sm btn-outline border-slate-300 text-slate-800 hover:bg-slate-100 hover:text-slate-900">
+              <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-emerald-700" aria-hidden="true"></i>
+              <span>Daily Check-in</span>
+            </button>
+
+            <button id="btn-seed-demo" type="button" aria-label="Reset or reload demo data"
+                    class="btn btn-sm btn-ghost border border-slate-300 text-slate-800 hover:bg-slate-100">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span class="hidden sm:inline">Reset / Reload Demo Data</span>
+            </button>
+
+            <div class="flex items-center">
+              <label for="user-switcher" class="sr-only">Switch Active Role or User</label>
+              <select id="user-switcher" class="select select-bordered select-sm bg-white text-slate-900 border-slate-300 font-medium"></select>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Body -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+
+        <!-- VIEW 1: OVERVIEW DASHBOARD & POTENTIAL MATCHES -->
+        <section id="view-radar" aria-labelledby="heading-overview" class="tab-view space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 id="heading-overview" class="text-xl font-bold text-slate-900">Campus Recovery Overview</h1>
+              <p class="text-xs text-slate-600">Automated intake classification, spatiotemporal matching, and verified locker handovers.</p>
+            </div>
+            <span id="ai-mode-badge" class="badge badge-outline text-xs font-medium text-slate-700 border-slate-300">
+              Local Demo Mode
+            </span>
+          </div>
+
+          <!-- 4 Crisp KPI Stat Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-4 flex-row items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-medium text-slate-600">Open Reports</div>
+                  <div id="stat-open-items" class="text-2xl font-bold text-slate-900 mt-0.5">0</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Active lost &amp; found listings</div>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-800 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <i data-lucide="file-text" class="w-5 h-5"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-4 flex-row items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-medium text-slate-600">Active AI Matches</div>
+                  <div id="stat-matches" class="text-2xl font-bold text-blue-900 mt-0.5">0</div>
+                  <div class="text-[11px] text-blue-700 mt-0.5">&ge; 65% hybrid confidence</div>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-800 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <i data-lucide="git-merge" class="w-5 h-5"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-4 flex-row items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-medium text-slate-600">Verified Pickups</div>
+                  <div id="stat-verified" class="text-2xl font-bold text-emerald-700 mt-0.5">0</div>
+                  <div class="text-[11px] text-emerald-700 mt-0.5">Custodian PIN issued</div>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-4 flex-row items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-medium text-slate-600">Recovery Rate</div>
+                  <div id="stat-recovery-rate" class="text-2xl font-bold text-amber-700 mt-0.5">0%</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Matched or verified cases</div>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2-Column Main Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left (8 cols): Potential Matches -->
+            <div class="lg:col-span-8 space-y-6">
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 class="text-base font-semibold text-slate-900">Potential Matches</h2>
+                      <p class="text-xs text-slate-600">Side-by-side Lost vs. Found comparison scored by Semantic (60%), Location (25%), and Time (15%).</p>
+                    </div>
+                  </div>
+                  <div id="matches-list" class="space-y-4"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right (4 cols): Chart.js + Agent Pipeline Activity Feed -->
+            <div class="lg:col-span-4 space-y-6">
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <h2 class="text-sm font-semibold text-slate-900 mb-1">Items Recovered by Campus Zone</h2>
+                  <p class="text-xs text-slate-600 mb-3">Live distribution across campus desks</p>
+                  <div class="h-48 relative">
+                    <canvas id="zone-chart" aria-label="Chart showing campus items by zone"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-semibold text-slate-900">Agent Pipeline Activity</h2>
+                    <span class="badge badge-sm badge-ghost text-slate-600">Live Feed</span>
+                  </div>
+                  <div id="agent-logs-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Section: Filterable Campus Item Directory -->
+          <div id="directory-section" class="card bg-white border border-slate-200 shadow-sm">
+            <div class="card-body p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-base font-semibold text-slate-900">Campus Item Directory</h2>
+                  <p class="text-xs text-slate-600">Sensitive ID cards remain blurred until ownership is verified.</p>
+                </div>
+                <div class="join" role="group" aria-label="Filter item directory">
+                  <button type="button" data-filter="all" class="filter-chip join-item btn btn-xs btn-active">All</button>
+                  <button type="button" data-filter="lost" class="filter-chip join-item btn btn-xs">Lost</button>
+                  <button type="button" data-filter="found" class="filter-chip join-item btn btn-xs">Found</button>
+                  <button type="button" data-filter="bounty" class="filter-chip join-item btn btn-xs">Bounties</button>
+                </div>
+              </div>
+              <div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: REPORT AN ITEM -->
+        <section id="view-report" aria-labelledby="heading-report" class="tab-view hidden">
+          <div class="max-w-3xl mx-auto card bg-white border border-slate-200 shadow-sm">
+            <div class="card-body p-6 sm:p-8 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="heading-report" class="text-lg font-bold text-slate-900">Report an Item</h2>
+                  <p class="text-xs text-slate-600">Public directory shows generic traits only; private clues are sealed for verification.</p>
+                </div>
+                <span class="badge badge-success badge-outline text-xs font-medium">Found report: +50 Coins &times; Streak</span>
+              </div>
+
+              <form id="report-form" class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="item_type" value="lost" checked class="peer sr-only" />
+                    <div class="p-3.5 rounded-lg border border-slate-300 bg-white peer-checked:border-blue-800 peer-checked:bg-blue-50 text-center transition">
+                      <div class="text-sm font-semibold text-slate-900">Lost Item</div>
+                      <div class="text-xs text-slate-600">Attach optional owner bounty</div>
+                    </div>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="item_type" value="found" class="peer sr-only" />
+                    <div class="p-3.5 rounded-lg border border-slate-300 bg-white peer-checked:border-emerald-700 peer-checked:bg-emerald-50 text-center transition">
+                      <div class="text-sm font-semibold text-slate-900">Found Item</div>
+                      <div class="text-xs text-emerald-800">Earn +50 base coins</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="form-control">
+                    <label for="inp-title" class="label py-1"><span class="label-text text-xs font-semibold text-slate-700">Item Title</span></label>
+                    <input id="inp-title" type="text" required minlength="2" placeholder="e.g., Apple AirPods Pro 2nd Gen"
+                           class="input input-bordered input-sm w-full bg-white text-slate-900" />
+                  </div>
+                  <div class="form-control">
+                    <label for="inp-zone" class="label py-1"><span class="label-text text-xs font-semibold text-slate-700">Campus Location</span></label>
+                    <select id="inp-zone" required class="select select-bordered select-sm w-full bg-white text-slate-900"></select>
+                  </div>
+                </div>
+
+                <div class="form-control">
+                  <label for="inp-desc" class="label py-1"><span class="label-text text-xs font-semibold text-slate-700">Description</span></label>
+                  <textarea id="inp-desc" rows="3" required minlength="5" placeholder="Describe color, brand, location details, and visible condition..."
+                            class="textarea textarea-bordered w-full bg-white text-slate-900 text-sm"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="form-control">
+                    <label for="inp-hidden-clue" class="label py-1"><span class="label-text text-xs font-semibold text-slate-700">Private Verification Detail (Sealed)</span></label>
+                    <input id="inp-hidden-clue" type="text" placeholder="e.g., Lightning sticker, engraved initials"
+                           class="input input-bordered input-sm w-full bg-white text-slate-900" />
+                  </div>
+                  <div class="form-control">
+                    <label for="inp-timestamp" class="label py-1"><span class="label-text text-xs font-semibold text-slate-700">Approximate Time</span></label>
+                    <input id="inp-timestamp" type="datetime-local"
+                           class="input input-bordered input-sm w-full bg-white text-slate-900" />
+                  </div>
+                </div>
+
+                <div id="bounty-box" class="rounded-lg p-4 bg-amber-50 border border-amber-200 space-y-3">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="inp-bounty-toggle" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+                    <span class="text-sm font-medium text-slate-900">Add Owner Bounty (+150 Coins priority)</span>
+                  </label>
+                  <div id="bounty-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="inp-bounty-coins" class="sr-only">Bounty Coins</label>
+                      <input id="inp-bounty-coins" type="number" min="0" max="500" value="150"
+                             class="input input-bordered input-sm w-full bg-white text-slate-900" />
+                    </div>
+                    <div>
+                      <label for="inp-bounty-tag" class="sr-only">Bounty Tag</label>
+                      <input id="inp-bounty-tag" type="text" value="Coffee Bounty" placeholder="e.g., Coffee Bounty"
+                             class="input input-bordered input-sm w-full bg-white text-slate-900" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="inp-image" class="block text-xs font-semibold text-slate-700 mb-1.5">Photo (Auto-compressed &lt; 150 KB, EXIF stripped)</label>
+                  <div id="drop-zone" class="rounded-lg border-2 border-dashed border-slate-300 hover:border-blue-800 bg-slate-50 p-5 text-center transition cursor-pointer">
+                    <input id="inp-image" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                    <div id="drop-prompt" class="space-y-1">
+                      <i data-lucide="upload" class="w-6 h-6 text-slate-500 mx-auto" aria-hidden="true"></i>
+                      <p class="text-sm text-slate-700 font-medium">Drag and drop an image, or click to select</p>
+                      <p class="text-xs text-slate-500">JPEG, PNG, or WEBP up to 2 MB</p>
+                    </div>
+                    <div id="image-preview-wrap" class="hidden flex items-center justify-center gap-4">
+                      <img id="image-preview" src="" alt="Compressed upload preview" class="h-20 w-28 object-cover rounded-lg border border-slate-200" />
+                      <div class="text-left">
+                        <div id="image-meta" class="text-xs font-mono-code text-emerald-800 font-medium"></div>
+                        <button type="button" id="btn-clear-image" class="text-xs text-red-700 hover:underline mt-1 cursor-pointer">Remove photo</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="intake-status" class="hidden alert alert-info text-xs py-2.5">
+                  <span>Analyzing item metadata and running matchmaker...</span>
+                </div>
+
+                <button type="submit" id="btn-submit-item" class="btn btn-primary w-full">Submit Report</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: CAMPUS PERKS & LEADERBOARD -->
+        <section id="view-vault" aria-labelledby="heading-perks" class="tab-view hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 space-y-6">
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <h2 id="heading-perks" class="text-base font-semibold text-slate-900">Campus Perks &amp; Partner Discounts</h2>
+                  <p class="text-xs text-slate-600 mb-3">Redeem earned coins for campus and local partner vouchers.</p>
+                  <div id="rewards-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+                </div>
+              </div>
+
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <h3 class="text-sm font-semibold text-slate-900 mb-3">My Redeemed Vouchers</h3>
+                  <div id="my-vouchers-list" class="space-y-2.5"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 space-y-6">
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <h2 class="text-base font-semibold text-slate-900">Squad &amp; Department Standings</h2>
+                  <p class="text-xs text-slate-600 mb-3">Verified return totals by campus group.</p>
+                  <div id="squad-leaderboard-list" class="space-y-3"></div>
+                </div>
+              </div>
+
+              <div class="card bg-white border border-slate-200 shadow-sm">
+                <div class="card-body p-5">
+                  <h3 class="text-sm font-semibold text-slate-900 mb-3">Top Contributors</h3>
+                  <div id="user-leaderboard-list" class="space-y-2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: CUSTODIAN DESK -->
+        <section id="view-admin" aria-labelledby="heading-custodian" class="tab-view hidden space-y-6">
+          <div class="card bg-white border border-slate-200 shadow-sm">
+            <div class="card-body p-5 flex flex-row flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 id="heading-custodian" class="text-base font-semibold text-slate-900">Custodian Desk</h2>
+                <p class="text-xs text-slate-600">Requires Custodian Admin account and server token (<code class="font-mono-code text-blue-800">X-Admin-Token</code>).</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="inp-admin-token" class="sr-only">Custodian Security Token</label>
+                <input id="inp-admin-token" type="password" placeholder="Custodian token"
+                       class="input input-bordered input-sm bg-white text-slate-900" />
+                <button type="button" id="btn-unlock-admin" class="btn btn-primary btn-sm">Load Queue</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-error-banner" role="alert" class="hidden alert alert-error text-sm"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-5">
+                <h3 class="text-sm font-semibold text-slate-900 mb-3">Pending Locker Pickups (6-Digit PIN)</h3>
+                <div id="admin-pickups-list" class="space-y-3"></div>
+              </div>
+            </div>
+
+            <div class="card bg-white border border-slate-200 shadow-sm">
+              <div class="card-body p-5">
+                <h3 class="text-sm font-semibold text-slate-900 mb-3">Locked Claims for Manual Review</h3>
+                <div id="admin-locked-list" class="space-y-3"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Left Sidebar -->
+    <aside class="drawer-side z-40" aria-label="Sidebar navigation">
+      <label for="sidebar-drawer" aria-label="Close navigation menu" class="drawer-overlay"></label>
+      <div class="w-64 min-h-full bg-white border-r border-slate-200 flex flex-col justify-between p-4">
+        <div class="space-y-6">
+          <div class="flex items-center gap-2.5 px-2 pt-1">
+            <div class="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+              <i data-lucide="compass" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 leading-tight">Campus Lost &amp; Found</div>
+              <div class="text-[11px] text-slate-500">University Recovery Desk</div>
+            </div>
+          </div>
+
+          <nav aria-label="Primary navigation" class="space-y-1">
+            <button type="button" data-tab="radar" data-bounty-jump="0"
+                    class="nav-tab active w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium bg-blue-50 text-blue-900 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="git-merge" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Potential Matches</span>
+              </span>
+              <span id="nav-badge-matches" class="badge badge-sm badge-primary">0</span>
+            </button>
+
+            <button type="button" data-tab="radar" data-bounty-jump="1"
+                    class="nav-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="tag" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Active Bounties</span>
+              </span>
+              <span id="nav-badge-bounties" class="badge badge-sm badge-warning">0</span>
+            </button>
+
+            <button type="button" data-tab="report"
+                    class="nav-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="plus-square" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Report an Item</span>
+              </span>
+            </button>
+
+            <button type="button" data-tab="vault"
+                    class="nav-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="gift" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Campus Perks</span>
+              </span>
+            </button>
+
+            <button type="button" data-tab="admin"
+                    class="nav-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Custodian Desk</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
+          <div class="font-semibold text-slate-800">Privacy &amp; Anti-Leak Active</div>
+          <p>IDs are blurred until verified. Private clues are never exposed to claimants.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- OWNERSHIP VERIFICATION MODAL -->
+  <div id="detective-modal" role="dialog" aria-modal="true" aria-labelledby="verify-modal-title"
+       class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="card bg-white border border-slate-200 max-w-xl w-full shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="card-body p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 id="verify-modal-title" class="text-base font-bold text-slate-900">Verify Ownership</h3>
+            <p class="text-xs text-slate-600">Blind verification check (up to 2 attempts). Private details are never hinted.</p>
+          </div>
+          <button id="btn-close-detective" type="button" aria-label="Close verification dialog"
+                  class="btn btn-ghost btn-sm btn-square text-slate-600">
+            <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-700">Verification Confidence</span>
+            <span id="detective-confidence-label" class="font-mono-code font-bold text-blue-900">0%</span>
+          </div>
+          <progress id="detective-confidence-bar" class="progress progress-primary w-full" value="0" max="100"></progress>
+        </div>
+
+        <div id="detective-messages" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
+
+        <form id="detective-form" class="flex gap-2">
+          <label for="inp-detective-answer" class="sr-only">Ownership verification answer</label>
+          <input id="inp-detective-answer" type="text" required minlength="2"
+                 placeholder="Describe a private detail (sticker, engraving, contents)..."
+                 class="input input-bordered input-sm flex-1 bg-white text-slate-900" />
+          <button type="submit" id="btn-send-answer" class="btn btn-primary btn-sm">Submit</button>
+        </form>
+
+        <div id="recovery-unlock-panel" class="hidden space-y-4 pt-3 border-t border-slate-200">
+          <div class="rounded-lg p-4 bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold text-emerald-800 uppercase tracking-wide">Ready for Pickup</div>
+              <div id="rec-desk-info" class="text-sm font-bold text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-600">6-Digit Pickup PIN</div>
+              <div id="rec-pin" class="text-2xl font-mono-code font-bold text-emerald-800 tracking-widest">000000</div>
+            </div>
+          </div>
+
+          <button type="button" id="mystery-card" aria-label="Reveal bonus partner perk"
+                  class="w-full text-left rounded-lg p-4 bg-slate-50 hover:bg-slate-100 border border-slate-300 cursor-pointer transition">
+            <div id="mystery-unrevealed" class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-slate-900">Mystery Partner Voucher Unlocked</div>
+                <div class="text-xs text-slate-600">Click to reveal your campus reward code</div>
+              </div>
+              <span class="btn btn-xs btn-outline">Reveal</span>
+            </div>
+            <div id="mystery-revealed-box" class="hidden flex items-center justify-between gap-3">
+              <div>
+                <div id="mystery-title" class="text-sm font-semibold text-slate-900"></div>
+                <div id="mystery-code" class="text-xs font-mono-code font-bold text-emerald-800 mt-1"></div>
+              </div>
+              <span id="btn-copy-mystery" class="btn btn-xs btn-outline">Copy</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>

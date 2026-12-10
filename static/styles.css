@@ -1,0 +1,31 @@
+/* Campus Lost & Found — Clean Light Corporate Utilities (Zero Dark Theme Rules) */
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.font-mono-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Keyboard focus ring */
+:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+/* PII image redaction blur until verified or custodian view */
+.pii-blur-img {
+  filter: blur(14px) saturate(0.5);
+  transform: scale(1.06);
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
