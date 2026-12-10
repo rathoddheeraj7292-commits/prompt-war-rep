@@ -16,9 +16,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
+from pydantic import ValidationError
 
 from backend.database import (
     compute_rank_title,
@@ -54,7 +56,11 @@ EMBEDDING_DIMS = 128
 
 GEMINI_RECOVERABLE_ERRORS = (
     genai_errors.APIError,
+    httpx.HTTPError,
+    ValidationError,
     OSError,
+    TimeoutError,
+    RuntimeError,
     ValueError,
     TypeError,
     KeyError,
@@ -107,7 +113,10 @@ def _get_genai_client() -> genai.Client | None:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
-    return genai.Client(api_key=api_key)
+    try:
+        return genai.Client(api_key=api_key)
+    except GEMINI_RECOVERABLE_ERRORS:
+        return None
 
 
 def _parse_iso_datetime(ts_str: str) -> datetime:

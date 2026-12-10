@@ -83,6 +83,41 @@ def test_anti_leak_guardrail() -> None:
     assert sanitize_detective_question(clean_q, hidden) == clean_q
 
 
+def test_gemini_api_key_failure_falls_back_cleanly(temp_db: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+    import backend.agents as agents_mod
+
+    monkeypatch.setenv("GEMINI_API_KEY", "invalid-key-for-test")
+
+    class _BrokenModels:
+        def generate_content(self, **_kwargs):
+            raise httpx.ConnectError("Simulated API key / network failure")
+
+        def embed_content(self, **_kwargs):
+            raise httpx.ConnectError("Simulated embedding API failure")
+
+    class _BrokenClient:
+        models = _BrokenModels()
+
+    monkeypatch.setattr(agents_mod, "_get_genai_client", lambda: _BrokenClient())
+
+    conn = get_connection(temp_db)
+    try:
+        intake = run_intake_agent(
+            conn,
+            item_id="fallback_item",
+            title="Silver MacBook Charger",
+            description="Lost Apple 67W USB-C charger near Main Library",
+            zone_name="Main Library",
+            event_timestamp="2026-12-10T10:00:00Z",
+        )
+        assert intake.category == "Electronics"
+        logs = conn.execute("SELECT status FROM agent_logs WHERE agent_name = 'intake_agent'").fetchall()
+        assert any(r["status"] == "FALLBACK" for r in logs)
+    finally:
+        conn.close()
+
+
 def test_end_to_end_match_detective_and_coordinator(temp_db: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     conn = get_connection(temp_db)
